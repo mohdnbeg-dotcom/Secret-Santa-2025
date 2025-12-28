@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>🎄 Secret Santa</title>
+  <style>
+    body {
+      font-family: 'Trebuchet MS', sans-serif;
+      background: linear-gradient(#0b3d2e, #145a32);
+      color: white;
+      text-align: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+    .card {
+      background: rgba(255,255,255,0.96);
+      color: #333;
+      padding: 20px;
+      margin: 20px auto;
+      max-width: 420px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.4);
+    }
+    input {
+      width: 90%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #c0392b;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      font-size: 15px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #a93226;
+    }
+    .logo {
+      font-size: 48px;
+    }
+    #lockMsg {
+      font-size: 18px;
+      color: #c0392b;
+      font-weight: bold;
+    }
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="snow"></canvas>
+
+<div class="logo">🎅🎁</div>
+<h1>Secret Santa</h1>
+<p>Christmas Gift Exchange</p>
+
+<div class="card" id="mainCard">
+  <h3>🎄 Reveal Your Assignment</h3>
+  <input id="userName" placeholder="Enter your name">
+  <button onclick="reveal()">Reveal 🎁</button>
+  <h3 id="result"></h3>
+  <button id="waBtn" style="display:none;" onclick="shareWhatsApp()">
+    Share on WhatsApp 📲
+  </button>
+  <p id="lockMsg"></p>
+</div>
+
+<div class="card">
+  <h3>📱 Scan QR to Open</h3>
+  <img id="qr">
+</div>
+
+<script>
+// ===== SETTINGS =====
+const names = [
+  "Sweedel","Nikhil","Anirudh","Hemalatha","Naved",
+  "Anish","Morlyn","Manisha","Austin","Paresh","Nizam"
+];
+
+// Expiry time: 24 hours (change if needed)
+const EXPIRY_HOURS = 24;
+
+// ===== STORAGE =====
+const STORAGE_KEY = "secretSantaData";
+const now = Date.now();
+
+let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || null;
+
+// ===== INIT =====
+if (!data) {
+  data = {
+    createdAt: now,
+    revealedCount: 0,
+    revealedByDevice: {},
+    assignments: {}
+  };
+
+  generateAssignments();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ===== EXPIRY CHECK =====
+if (now - data.createdAt > EXPIRY_HOURS * 60 * 60 * 1000) {
+  lockPage("⏰ This Secret Santa has expired.");
+}
+
+// ===== AUTO LOCK CHECK =====
+if (data.revealedCount >= names.length) {
+  lockPage("🔒 All Secret Santa assignments are completed.");
+}
+
+// ===== FUNCTIONS =====
+function generateAssignments() {
+  let receivers = [...names];
+  shuffle(receivers);
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] === receivers[i]) return generateAssignments();
+    data.assignments[names[i]] = receivers[i];
+  }
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function reveal() {
+  let name = document.getElementById("userName").value.trim();
+  let deviceId = navigator.userAgent;
+
+  if (data.revealedByDevice[deviceId]) {
+    document.getElementById("result").innerText =
+      "⚠️ You have already revealed on this device.";
+    return;
+  }
+
+  if (!data.assignments[name]) {
+    document.getElementById("result").innerText = "Invalid name.";
+    return;
+  }
+
+  let receiver = data.assignments[name];
+  data.revealedByDevice[deviceId] = true;
+  data.revealedCount++;
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+  document.getElementById("result").innerText =
+    "🎁 You will give a gift to: " + receiver;
+
+  document.getElementById("waBtn").style.display = "inline-block";
+  window.currentReceiver = receiver;
+
+  if (data.revealedCount >= names.length) {
+    lockPage("🔒 All Secret Santa assignments are completed.");
+  }
+}
+
+function lockPage(msg) {
+  document.getElementById("mainCard").innerHTML =
+    "<p id='lockMsg'>" + msg + "</p>";
+}
+
+function shareWhatsApp() {
+  let msg = encodeURIComponent(
+    "🎄 Secret Santa 🎄\n\nYou will give a gift to:\n🎁 *" +
+    window.currentReceiver + "*\n\nKeep it secret 🤫"
+  );
+  window.open("https://wa.me/?text=" + msg, "_blank");
+}
+
+// ===== QR CODE =====
+document.getElementById("qr").src =
+  "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" +
+  encodeURIComponent(window.location.href);
+
+// ===== SNOWFALL =====
+const canvas = document.getElementById("snow");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let flakes = [];
+for (let i = 0; i < 100; i++) {
+  flakes.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 3 + 1,
+    d: Math.random() + 1
+  });
+}
+
+function drawSnow() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  for (let f of flakes) {
+    ctx.moveTo(f.x,f.y);
+    ctx.arc(f.x,f.y,f.r,0,Math.PI*2,true);
+  }
+  ctx.fill();
+  moveSnow();
+}
+
+function moveSnow() {
+  for (let f of flakes) {
+    f.y += f.d;
+    if (f.y > canvas.height) {
+      f.y = 0;
+      f.x = Math.random() * canvas.width;
+    }
+  }
+}
+
+setInterval(drawSnow, 30);
+</script>
+
+</body>
+</html>
